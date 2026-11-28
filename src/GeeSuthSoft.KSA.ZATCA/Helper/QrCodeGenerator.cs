@@ -14,6 +14,8 @@ namespace GeeSuthSoft.KSA.ZATCA.Helper
     {
         internal static string GenerateQRCodeContent(Invoice invoiceObject, SignedUBL signedUBL)
         {
+            ValidateMandatoryFields(invoiceObject, signedUBL);
+
             try
             {
                 SortedDictionary<int, byte[]> invoiceDetails = GetInvoiceDetails(invoiceObject, signedUBL);
@@ -32,6 +34,29 @@ namespace GeeSuthSoft.KSA.ZATCA.Helper
             catch (Exception exception)
             {
                 throw new Exception("Error generating EInvoice QR Code", exception);
+            }
+        }
+
+        private static void ValidateMandatoryFields(Invoice invoiceObject, SignedUBL signedUBL)
+        {
+            ArgumentNullException.ThrowIfNull(invoiceObject);
+            ArgumentNullException.ThrowIfNull(signedUBL);
+
+            var missing = new List<string>();
+            var party = invoiceObject.AccountingSupplierParty?.Party;
+
+            if (string.IsNullOrEmpty(invoiceObject.InvoiceTypeCode?.Name)) missing.Add("InvoiceTypeCode");
+            if (string.IsNullOrEmpty(party?.PartyLegalEntity?.RegistrationName)) missing.Add("AccountingSupplierParty.Party.PartyLegalEntity.RegistrationName");
+            if (string.IsNullOrEmpty(party?.PartyTaxScheme?.CompanyID)) missing.Add("AccountingSupplierParty.Party.PartyTaxScheme.CompanyID");
+            if (invoiceObject.LegalMonetaryTotal?.PayableAmount == null) missing.Add("LegalMonetaryTotal.PayableAmount");
+            if (invoiceObject.TaxTotal == null || invoiceObject.TaxTotal.Length == 0 || invoiceObject.TaxTotal[0]?.TaxAmount == null) missing.Add("TaxTotal[0].TaxAmount");
+            if (string.IsNullOrEmpty(signedUBL.InvoiceHash)) missing.Add("SignedUBL.InvoiceHash");
+            if (string.IsNullOrEmpty(signedUBL.SignatureValue)) missing.Add("SignedUBL.SignatureValue");
+            if (string.IsNullOrEmpty(signedUBL.CertificateContent)) missing.Add("SignedUBL.CertificateContent");
+
+            if (missing.Count > 0)
+            {
+                throw new ArgumentException("Cannot generate the e-invoice QR code, mandatory fields are missing: " + string.Join(", ", missing));
             }
         }
 
